@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w reading-light
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+        working-directory: packages/reading-light
+      - run: npm run test -w reading-light
+      - run: npm run size -w reading-light
+      - run: npm run lint -w reading-light
+      - run: npm run test:e2e -w reading-light -- --trace off
+      - run: npm run build -w demo

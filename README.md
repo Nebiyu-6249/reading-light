@@ -1,0 +1,107 @@
+# reading-light
+
+<img src=".github/assets/demo.gif" width="460" alt="A receipt photo on a desk. A yellow marker passes over its words in reading order. When the model answers, the store, date and total move from the receipt into a form.">
+
+A React component for the wait after someone uploads a document. Instead of a spinner, the words on the page light up in reading order. When your model answers, the values it found move from the page into your form.
+
+It runs in the browser. It finds words itself, without OCR or a model, so it doesn't know what they say. It only knows where they are. The main entry is about 7 KB gzipped, with no runtime dependencies.
+
+```sh
+npm install reading-light
+```
+
+## Usage
+
+```tsx
+'use client'
+import { useRef, useState } from 'react'
+import { ReadingLight } from 'reading-light'
+export function Receipt({ file, total }: { file: File; total?: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [landed, setLanded] = useState(false)
+  return (<>
+    <ReadingLight src={file} alt="Your receipt" status={total ? 'done' : 'reading'}
+      fields={total ? [{ id: 'total', value: total, target: input }] : []} onComplete={() => setLanded(true)} />
+    <input ref={input} value={landed ? total : ''} readOnly />
+  </>)
+}
+```
+
+While `total` is missing, the page is read. Once it arrives, the rest of the page lights up, the total is marked where it was printed, and the value travels to the input. Then `onComplete` runs and you show the value for real.
+
+Works with React 18 and 19, in Next.js (the entry is marked `'use client'`), Vite and anything else that bundles ES modules.
+
+## Props
+
+| Prop | Type | |
+| --- | --- | --- |
+| `src` | `string \| Blob` | The page image. A `File` from an input works as is. |
+| `alt` | `string` | Describes the page for screen readers. |
+| `status` | `'idle' \| 'reading' \| 'done' \| 'error'` | Drive it from your request. |
+| `look` | `'marker' \| 'spotlight' \| 'ink'` | Default `'marker'`. |
+| `color` | `string` | Any CSS color. Defaults to yellow, or blue for ink. |
+| `speed` | `number` | 1 is about 22 words a second. Default 1. |
+| `words` | `Word[]` | Word boxes you already have. Skips detection. |
+| `fields` | `Field[]` | Values to move into your form when `status` is `'done'`. |
+| `labels` | `{ reading, done }` | What screen readers hear. Default "Reading document" and "Finished reading". |
+| `onComplete` | `() => void` | Runs after the last value lands, or as soon as the page is lit when there are no fields. |
+
+A `Box` is relative to the image, 0 to 1 on each axis: `{ x, y, w, h, angle? }`, where `x` and `y` are the top left corner and `angle` is in degrees clockwise around the center. A `Word` is a `Box` with optional `text`.
+
+A `Field` is `{ id, value, box?, target? }`. `target` is a ref to the element the value should land in.
+
+## What happens
+
+**Reading.** The light moves through the words in reading order. Long words take longer, and it pauses briefly at the end of a line and longer at the end of a paragraph. If it reaches the end before your model answers, it reads again, slower and fainter. It never shows a percentage, because it doesn't know one.
+
+**Done.** The words not yet read light up within 400 ms. Each field is marked on the page, and its value moves to its target in 700 ms. Then `onComplete` runs.
+
+To find a field on the page, it uses `box` if you give one. Otherwise it looks for `value` in the word text (which you have if you passed `words`, for example from a PDF). If the value appears once, it marks that spot. If it can't place the field, the value fades in at its target instead. It never marks a place it guessed.
+
+**Error.** The light fades out and the page stays readable.
+
+A new `src` starts over. Resizing keeps the light on the words. Unmounting cancels everything, including values in flight.
+
+**No words.** On a blank page, or an image from another origin that the browser won't let it read (no CORS headers), a plain band sweeps down the page instead. Nothing is logged to the console.
+
+**Reduced motion.** With `prefers-reduced-motion`, nothing moves. While reading, every word is lit faintly; when done, they are lit fully, and values appear in place without traveling. On a page with no words, reading shows a still wash.
+
+**Screen readers** hear the reading label once when reading starts and the done label once when it ends. The canvas is hidden from them; the image keeps its `alt`.
+
+## Words from a PDF
+
+```ts
+import { pdfToPage } from 'reading-light/pdf'
+
+const { src, words } = await pdfToPage(file, 1)
+// <ReadingLight src={src} words={words} ... />
+```
+
+Renders one page to a PNG and lists its words with their text, so fields can be found by value. It needs `pdfjs-dist` 6 as a peer (`npm install pdfjs-dist`). Set `GlobalWorkerOptions.workerSrc` from pdfjs-dist if you want parsing in a worker; without it, parsing runs on the main thread. The file never leaves the browser.
+
+## Detection without React
+
+```ts
+import { detectWords } from 'reading-light/core'
+
+const words = detectWords(context.getImageData(0, 0, width, height))
+```
+
+Takes an `ImageData` or anything with the same shape, and returns word boxes in reading order with `line` and `block` indexes. It works in a worker and in Node. The component loads this module only when it needs to detect.
+
+On the test pages, drawn in code and photographed on a desk with blur and noise, it finds 98 to 100 percent of the words on printed pages, 98 on receipts, 99 on cursive and 89 to 93 on handwriting. On a blank page it finds none. Right-to-left scripts are read left to right.
+
+## Development
+
+```sh
+npm install
+npm run dev          # the demo at localhost:3000
+npm test             # unit and detection tests
+npm run test:e2e -w reading-light
+```
+
+Node 24. The package is in `packages/reading-light` and the demo in `apps/demo`.
+
+## License
+
+MIT
