@@ -8,19 +8,19 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
 rmSync(here('./.build'), { recursive: true, force: true });
 await build({
-  input: here('./fixture.tsx'),
+  input: { fixture: here('./fixture.tsx'), pdf: here('./pdf-fixture.ts') },
   platform: 'browser',
   transform: { define: { 'process.env.NODE_ENV': '"production"' } },
   // The component's 'use client' directive means nothing in this bundle.
   onLog: (level, log, handler) => log.code !== 'MODULE_LEVEL_DIRECTIVE' && handler(level, log),
   // Split like an app would be, so the detector really loads on demand.
-  output: { dir: here('./.build'), entryFileNames: 'fixture.js', format: 'esm', minify: false },
+  output: { dir: here('./.build'), entryFileNames: '[name].js', format: 'esm', minify: false },
   logLevel: 'warn',
 });
 
 const files = {
   '/': ['text/html', '<!doctype html><meta charset="utf-8"><body style="margin:0"><div id="root"></div><script type="module" src="/fixture.js"></script>'],
-  '/fixture.js': ['text/javascript', () => readFileSync(here('./.build/fixture.js'))],
+  '/pdf.html': ['text/html', '<!doctype html><meta charset="utf-8"><body><script type="module" src="/pdf.js"></script>'],
   '/page.jpg': ['image/jpeg', () => readFileSync(here('../../../../apps/demo/public/samples/article.jpg'))],
 };
 
