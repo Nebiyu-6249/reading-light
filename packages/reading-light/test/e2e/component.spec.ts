@@ -292,3 +292,25 @@ test('with reduced motion, values fade in at their targets without moving', asyn
   await expect.poll(() => completed(page), { timeout: 1000 }).toBe(1);
   expect(logs).toEqual([]);
 });
+
+for (const look of ['marker', 'spotlight', 'ink']) {
+  test(`${look}: moves while reading, settles on done, completes once`, async ({ page }) => {
+    const logs = await open(page, `?look=${look}&speed=3`);
+    await page.waitForTimeout(900);
+    const a = await lit(page);
+    await page.waitForTimeout(400);
+    const b = await lit(page);
+    expect(b.hash).not.toBe(a.hash);
+    await fixture(page, "setStatus('done')");
+    await expect.poll(() => completed(page)).toBe(1);
+    await page.waitForTimeout(300);
+    const c = await lit(page);
+    await page.waitForTimeout(300);
+    expect((await lit(page)).hash).toBe(c.hash); // settled
+    // The spotlight's veil lifts; the others leave the page lit.
+    if (look === 'spotlight') expect(c.share).toBe(0);
+    else expect(c.share).toBeGreaterThan(0.02);
+    expect(await completed(page)).toBe(1);
+    expect(logs).toEqual([]);
+  });
+}

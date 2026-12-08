@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { DEFAULT_COLOR, MARK, Reader, STAGGER } from './engine/reader';
+import { DEFAULT_COLOR, INK_COLOR, MARK, Reader, STAGGER } from './engine/reader';
 import { level, place, type Placed } from './engine/rhythm';
 import { fly, locate, onScreen, type Flight } from './fields';
 import { findWords } from './load';
@@ -70,7 +70,7 @@ export function ReadingLight({
   alt,
   status,
   look = 'marker',
-  color = DEFAULT_COLOR,
+  color: colorProp,
   speed = 1,
   words,
   fields,
@@ -78,6 +78,7 @@ export function ReadingLight({
   onComplete,
 }: ReadingLightProps) {
   const reduced = useReducedMotion();
+  const color = colorProp ?? (look === 'ink' ? INK_COLOR : DEFAULT_COLOR);
   const imgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const readerRef = useRef<Reader | null>(null);
@@ -87,6 +88,8 @@ export function ReadingLight({
   fieldsRef.current = fields;
   const colorRef = useRef(color);
   colorRef.current = color;
+  const lookRef = useRef(look);
+  lookRef.current = look;
   const reducedRef = useRef(reduced);
   reducedRef.current = reduced;
   const placedRef = useRef<Placed[] | null>(null);
@@ -126,7 +129,8 @@ export function ReadingLight({
       flowRef.current = { cancel: () => clearTimeout(t) };
       return;
     }
-    const flying = fly(flights, reducedRef.current, colorRef.current);
+    // An ink-colored backing would hide the text, so ink values travel bare.
+    const flying = fly(flights, reducedRef.current, lookRef.current === 'ink' ? 'transparent' : colorRef.current);
     let frame = 0;
     flowRef.current = {
       cancel: () => {
