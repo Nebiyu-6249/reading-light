@@ -9,18 +9,23 @@ const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve, 
  * Loads an image and finds its words. Resolves to an empty list when the image
  * cannot be read (it failed to load, or it comes from another origin), so the
  * caller can fall back to the sweep without an error. To detect words on an image
- * from another origin, fetch it and pass the Blob as `src`.
+ * from another origin, pass `crossOrigin` (if its server allows CORS), or fetch it and pass the Blob.
  */
-export async function findWords(url: string, signal: { cancelled: boolean }): Promise<DetectedWord[]> {
+export async function findWords(
+  url: string,
+  signal: { cancelled: boolean },
+  crossOrigin?: 'anonymous' | 'use-credentials',
+): Promise<DetectedWord[]> {
   try {
-    // No crossOrigin on purpose. A CORS request to a server that does not allow it makes the
-    // browser log an error we cannot catch. Without it, an image from another origin taints the
-    // canvas, getImageData throws a SecurityError, and the caller quietly falls back to the sweep.
+    // crossOrigin only when the app asks for it. A CORS request to a server that does not allow it
+    // makes the browser log an error we cannot catch. Without it, an image from another origin taints
+    // the canvas, getImageData throws a SecurityError, and the caller quietly falls back to the sweep.
     // Loaded on demand: apps that pass words never download the detector,
     // and for the rest it downloads while the image does.
     const core = import('./core');
     const img = new Image();
     img.decoding = 'async';
+    if (crossOrigin) img.crossOrigin = crossOrigin;
     img.src = url;
     await img.decode();
     if (signal.cancelled) return [];

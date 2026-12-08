@@ -27,3 +27,4 @@ jobs:
       - run: npm run lint -w reading-light
       - run: npm run test:e2e -w reading-light -- --trace off
       - run: npm run build -w demo
+      - run: npm run test -w demo

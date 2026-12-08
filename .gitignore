@@ -12,3 +12,4 @@ next-env.d.ts
 .DS_Store
 packages/reading-light/test/e2e/.build
 packages/reading-light/README.md
+packages/reading-light/test/readme

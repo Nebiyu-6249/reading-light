@@ -136,10 +136,16 @@ export function timeline(words: readonly Placed[], aspect: number, speed: number
     const { w, pause } = raw[i]!;
     const next = words[i + 1];
     let bridge = 0;
-    if (next && next.line === q.line) {
+    if (next) {
       const space = next.box.x - (q.box.x + q.box.w);
-      // Only bridge real spaces between words, never a jump across a gutter.
-      if (space > 0 && space * aspect < q.box.h * 1.4) bridge = space;
+      // The same row on the page, even when the detector split it into two lines (a heading
+      // across a column gutter does that), so the stroke does not break in the middle of it.
+      const sameRow =
+        next.line === q.line ||
+        Math.abs(next.box.y + next.box.h / 2 - (q.box.y + q.box.h / 2)) < Math.min(q.box.h, next.box.h) * 0.5;
+      // Only bridge real spaces between words, never a jump across a gutter. Words that touch
+      // get a bridge too, so the slanted ends of their strokes do not leave a notch.
+      if (sameRow && space > -q.box.w && space * aspect < q.box.h * 1.4) bridge = Math.max(space, 1e-6);
     }
     const item: Timed = { ...q, start: t, dur: w * ms, gap: pause * ms, bridge };
     t += (w + pause) * ms;

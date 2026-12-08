@@ -76,6 +76,9 @@ export function ReadingLight({
   fields,
   labels = LABELS,
   onComplete,
+  className,
+  style,
+  crossOrigin,
 }: ReadingLightProps) {
   const reduced = useReducedMotion();
   const color = colorProp ?? (look === 'ink' ? INK_COLOR : DEFAULT_COLOR);
@@ -211,13 +214,13 @@ export function ReadingLight({
     const given = wordsRef.current;
     if (given) return use(given);
     const signal = { cancelled: false };
-    findWords(url, signal).then((found) => {
+    findWords(url, signal, crossOrigin).then((found) => {
       if (!signal.cancelled) use(found);
     });
     return () => {
       signal.cancelled = true;
     };
-  }, [url, key]);
+  }, [url, key, crossOrigin]);
 
   // The live region exists from the first render and starts empty, so screen readers
   // announce each change: "Reading document" once when reading starts, "Finished reading"
@@ -228,11 +231,11 @@ export function ReadingLight({
   }, [status, labels.reading, labels.done]);
 
   return (
-    <div style={wrapStyle}>
+    <div className={className} style={style ? { ...style, position: style.position ?? 'relative', display: style.display ?? 'block' } : wrapStyle}>
       <span role="status" style={hiddenStyle}>
         {said}
       </span>
-      <img ref={imgRef} src={url ?? undefined} alt={alt} style={imgStyle} />
+      <img ref={imgRef} src={url ?? undefined} alt={alt} crossOrigin={crossOrigin} style={imgStyle} />
       <canvas ref={canvasRef} aria-hidden="true" style={canvasStyle} />
     </div>
   );

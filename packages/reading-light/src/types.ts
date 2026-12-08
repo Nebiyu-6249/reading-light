@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { CSSProperties, RefObject } from 'react';
 
 /** A rectangle relative to the page: 0 to 1 on each axis. `x` and `y` are the top left corner before rotation. */
 export type Box = {
@@ -43,4 +43,14 @@ export type ReadingLightProps = {
   fields?: Field[];
   labels?: { reading: string; done: string };
   onComplete?: () => void;
+  /** On the wrapper element. */
+  className?: string;
+  /** On the wrapper element, merged over its own `position: relative; display: block`. */
+  style?: CSSProperties;
+  /**
+   * Set this for an image on another origin whose server sends CORS headers, so its words
+   * can be found. Without it, such an image gets the sweep. If the server does not allow
+   * CORS, setting it stops the image from loading at all.
+   */
+  crossOrigin?: 'anonymous' | 'use-credentials';
 };
