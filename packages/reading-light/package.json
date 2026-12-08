@@ -9,7 +9,7 @@
     "url": "git+https://github.com/Nebiyu-6249/reading-light.git",
     "directory": "packages/reading-light"
   },
-  "homepage": "https://github.com/Nebiyu-6249/reading-light#readme",
+  "homepage": "https://reading-light-ochre.vercel.app",
   "bugs": "https://github.com/Nebiyu-6249/reading-light/issues",
   "keywords": [
     "react",

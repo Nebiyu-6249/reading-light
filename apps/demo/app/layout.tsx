@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
 
-const SITE = 'https://reading-light.vercel.app';
+const SITE = 'https://reading-light-ochre.vercel.app';
 
 const title = 'reading-light: show the document being read';
 const description =
