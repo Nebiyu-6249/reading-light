@@ -1,0 +1,21 @@
+{
+  "name": "reading-light-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/reading-light",
+    "apps/demo"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "npm run build -w reading-light && npm run build -w demo",
+    "dev": "npm run build -w reading-light && npm run dev -w demo",
+    "test": "npm run test -w reading-light",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}
