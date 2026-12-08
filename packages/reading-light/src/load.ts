@@ -1,4 +1,3 @@
-import { detectWords } from './core';
 import type { DetectedWord } from './types';
 
 const MAX_SIDE = 1100;
@@ -8,14 +7,19 @@ const yieldToBrowser = () => new Promise<void>((resolve) => setTimeout(resolve, 
 
 /**
  * Loads an image and finds its words. Resolves to an empty list when the image
- * cannot be read (it failed to load, or the browser blocks pixel access), so the
- * caller can fall back without an error.
+ * cannot be read (it failed to load, or it comes from another origin), so the
+ * caller can fall back to the sweep without an error. To detect words on an image
+ * from another origin, fetch it and pass the Blob as `src`.
  */
 export async function findWords(url: string, signal: { cancelled: boolean }): Promise<DetectedWord[]> {
   try {
+    // No crossOrigin on purpose. A CORS request to a server that does not allow it makes the
+    // browser log an error we cannot catch. Without it, an image from another origin taints the
+    // canvas, getImageData throws a SecurityError, and the caller quietly falls back to the sweep.
+    // Loaded on demand: apps that pass words never download the detector,
+    // and for the rest it downloads while the image does.
+    const core = import('./core');
     const img = new Image();
-    const local = /^(blob|data):/.test(url) || new URL(url, location.href).origin === location.origin;
-    if (!local) img.crossOrigin = 'anonymous';
     img.decoding = 'async';
     img.src = url;
     await img.decode();
@@ -35,6 +39,8 @@ export async function findWords(url: string, signal: { cancelled: boolean }): Pr
     ctx.drawImage(img, 0, 0, w, h);
     const pixels = ctx.getImageData(0, 0, w, h);
     await yieldToBrowser();
+    if (signal.cancelled) return [];
+    const { detectWords } = await core;
     if (signal.cancelled) return [];
     return detectWords(pixels, { maxSide: MAX_SIDE });
   } catch {

@@ -9,6 +9,36 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 
 const wrapStyle: CSSProperties = { position: 'relative', display: 'block' };
 const imgStyle: CSSProperties = { display: 'block', width: '100%', height: 'auto' };
+// Read by screen readers, invisible on screen.
+const hiddenStyle: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
+
+const LABELS = { reading: 'Reading document', done: 'Finished reading' };
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+/** Follows the reduced motion setting, including changes while the page is open. */
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useIsoLayoutEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const mq = matchMedia(REDUCED_MOTION);
+    const update = () => setReduced(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return reduced;
+}
+
 const canvasStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
@@ -34,8 +64,10 @@ export function ReadingLight({
   color = DEFAULT_COLOR,
   speed = 1,
   words,
+  labels = LABELS,
   onComplete,
 }: ReadingLightProps) {
+  const reduced = useReducedMotion();
   const imgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const readerRef = useRef<Reader | null>(null);
@@ -75,8 +107,8 @@ export function ReadingLight({
   }, []);
 
   useIsoLayoutEffect(() => {
-    readerRef.current?.setOptions({ look, color, speed });
-  }, [look, color, speed]);
+    readerRef.current?.setOptions({ look, color, speed, still: reduced });
+  }, [look, color, speed, reduced]);
 
   // Status first, so a new page starts in the right state.
   useIsoLayoutEffect(() => {
@@ -104,8 +136,19 @@ export function ReadingLight({
     };
   }, [url, key]);
 
+  // The live region exists from the first render and starts empty, so screen readers
+  // announce each change: "Reading document" once when reading starts, "Finished reading"
+  // once when done. Repeated passes and new pages while reading change nothing here.
+  const [said, setSaid] = useState('');
+  useEffect(() => {
+    setSaid(status === 'reading' ? labels.reading : status === 'done' ? labels.done : '');
+  }, [status, labels.reading, labels.done]);
+
   return (
     <div style={wrapStyle}>
+      <span role="status" style={hiddenStyle}>
+        {said}
+      </span>
       <img ref={imgRef} src={url ?? undefined} alt={alt} style={imgStyle} />
       <canvas ref={canvasRef} aria-hidden="true" style={canvasStyle} />
     </div>

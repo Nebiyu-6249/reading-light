@@ -16,7 +16,11 @@ const advance = (ms: number) => {
 };
 
 function fakeCanvas() {
-  const calls = { strokes: 0, fills: [] as { alpha: number; strokes: number }[] };
+  const calls = {
+    strokes: 0,
+    fills: [] as { alpha: number; strokes: number }[],
+    rects: [] as { alpha: number; y: number; h: number }[],
+  };
   let strokes = 0;
   const ctx = {
     globalAlpha: 1,
@@ -24,6 +28,13 @@ function fakeCanvas() {
     setTransform() {},
     clearRect() {
       calls.fills = [];
+      calls.rects = [];
+    },
+    fillRect(_x: number, y: number, _w: number, h: number) {
+      calls.rects.push({ alpha: ctx.globalAlpha, y, h });
+    },
+    createLinearGradient() {
+      return { addColorStop() {} };
     },
     beginPath() {
       strokes = 0;
@@ -142,6 +153,109 @@ describe('Reader', () => {
     reader.setStatus('reading');
     advance(100);
     reader.destroy();
+    expect(frames).toHaveLength(0);
+  });
+});
+
+describe('Reader without words', () => {
+  it('sweeps down the page', () => {
+    const { canvas, calls } = fakeCanvas();
+    const reader = new Reader(canvas);
+    reader.resize(600, 800, 1);
+    reader.setStatus('reading');
+    reader.setWords([]);
+    advance(500);
+    const early = calls.rects[calls.rects.length - 1]!.y;
+    advance(800);
+    const later = calls.rects[calls.rects.length - 1]!.y;
+    expect(later).toBeGreaterThan(early);
+    expect(frames.length).toBe(1);
+  });
+
+  it('finishes the sweep within 400 ms of done, clears, and reports once', async () => {
+    const { canvas, calls } = fakeCanvas();
+    const reader = new Reader(canvas);
+    const finished = vi.fn();
+    reader.onFinished = finished;
+    reader.resize(600, 800, 1);
+    reader.setStatus('reading');
+    reader.setWords([]);
+    advance(700);
+    reader.setStatus('done');
+    advance(420);
+    await Promise.resolve();
+    expect(finished).toHaveBeenCalledTimes(1);
+    expect(calls.rects).toHaveLength(0);
+    expect(frames).toHaveLength(0);
+  });
+
+  it('reports done even if it never started reading', async () => {
+    const { canvas } = fakeCanvas();
+    const reader = new Reader(canvas);
+    const finished = vi.fn();
+    reader.onFinished = finished;
+    reader.resize(600, 800, 1);
+    reader.setWords([]);
+    reader.setStatus('done');
+    advance(420);
+    await Promise.resolve();
+    expect(finished).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Reader with reduced motion', () => {
+  it('shows one still picture while reading and asks for no frames', () => {
+    const { canvas, calls } = fakeCanvas();
+    const reader = new Reader(canvas);
+    reader.setOptions({ still: true });
+    reader.resize(600, 800, 1);
+    reader.setWords(page);
+    reader.setStatus('reading');
+    expect(frames).toHaveLength(0);
+    expect(calls.fills).toHaveLength(1);
+    expect(calls.fills[0]!.strokes).toBe(page.length);
+    expect(calls.fills[0]!.alpha).toBeCloseTo(0.4 * 0.85, 5);
+  });
+
+  it('switches to fully lit on done and reports once, without moving', async () => {
+    const { canvas, calls } = fakeCanvas();
+    const reader = new Reader(canvas);
+    const finished = vi.fn();
+    reader.onFinished = finished;
+    reader.setOptions({ still: true });
+    reader.resize(600, 800, 1);
+    reader.setWords(page);
+    reader.setStatus('reading');
+    reader.setStatus('done');
+    expect(frames).toHaveLength(0);
+    expect(calls.fills[0]!.alpha).toBeCloseTo(0.85, 5);
+    await Promise.resolve();
+    expect(finished).toHaveBeenCalledTimes(1);
+    reader.setOptions({ color: 'red' });
+    await Promise.resolve();
+    expect(finished).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a still wash when there are no words', () => {
+    const { canvas, calls } = fakeCanvas();
+    const reader = new Reader(canvas);
+    reader.setOptions({ still: true });
+    reader.resize(600, 800, 1);
+    reader.setWords([]);
+    reader.setStatus('reading');
+    expect(frames).toHaveLength(0);
+    expect(calls.rects).toEqual([{ alpha: expect.closeTo(0.2, 5), y: 0, h: 800 }]);
+  });
+
+  it('stops moving when the setting turns on mid-read', () => {
+    const { canvas } = fakeCanvas();
+    const reader = new Reader(canvas);
+    reader.resize(600, 800, 1);
+    reader.setWords(page);
+    reader.setStatus('reading');
+    advance(300);
+    expect(frames).toHaveLength(1);
+    reader.setOptions({ still: true });
     expect(frames).toHaveLength(0);
   });
 });

@@ -1,5 +1,6 @@
 import type { Look, Status } from '../types';
 import { drawMarker } from './marker';
+import { drawSweep } from './sweep';
 import { timeline, type Placed, type Timed } from './rhythm';
 
 /** One pass over the page. Passes after the first are slower and fainter. */
@@ -8,6 +9,8 @@ export type Pass = {
   total: number;
   t0: number;
   alpha: Fade;
+  /** Set when the page has no words: where the plain sweep is, 0 to 1. */
+  sweep?: Fade;
 };
 
 /** A value easing from `from` to `to` over `dur` ms starting at `t0`. */
@@ -26,6 +29,8 @@ export type ReaderOptions = {
   look: Look;
   color: string;
   speed: number;
+  /** Reduced motion: nothing moves, states switch in place. */
+  still: boolean;
 };
 
 /** A pass that ends early is followed by one at this share of the speed. */
@@ -35,6 +40,8 @@ const PASS_HOLD = 500; // ms the finished page stays lit before the next pass
 const PASS_FADE = 700;
 const FINISH = 400; // every remaining word is lit within this
 const ERROR_FADE = 350;
+const SWEEP = 2600; // ms for one sweep down the page at speed 1
+const STILL_READING = 0.4; // how strongly words are lit while reading, when nothing may move
 
 export const DEFAULT_COLOR = '#ffd60a';
 
@@ -62,7 +69,8 @@ export class Reader {
   private count = 0; // passes started since the last reset
   private raf = 0;
   private finishAt = 0;
-  private opts: ReaderOptions = { look: 'marker', color: DEFAULT_COLOR, speed: 1 };
+  private reported = false; // onFinished has been called for the current done
+  private opts: ReaderOptions = { look: 'marker', color: DEFAULT_COLOR, speed: 1, still: false };
 
   /** Called once when the done flow has finished. */
   onFinished: (() => void) | null = null;
@@ -72,8 +80,10 @@ export class Reader {
   }
 
   setOptions(opts: Partial<ReaderOptions>): void {
+    const still = this.opts.still;
     Object.assign(this.opts, opts);
-    this.paint();
+    if (this.opts.still !== still && this.words) this.apply(this.status, true);
+    else this.paint();
   }
 
   /** Size of the page on screen, in CSS pixels. */
@@ -101,6 +111,7 @@ export class Reader {
     this.words = words;
     this.passes = [];
     this.count = 0;
+    this.reported = false;
     this.apply(this.status, true);
   }
 
@@ -120,6 +131,7 @@ export class Reader {
     const prev = this.status;
     this.status = status;
     const now = performance.now();
+    if (status !== 'done') this.reported = false;
     if (status === 'idle') {
       this.passes = [];
       this.count = 0;
@@ -129,6 +141,7 @@ export class Reader {
       return;
     }
     if (!this.words) return; // waits for setWords
+    if (this.opts.still) return this.applyStill(status);
     if (status === 'reading') {
       if (fresh || prev !== 'reading' || !this.passes.length) {
         this.passes = [];
@@ -145,16 +158,57 @@ export class Reader {
     this.start();
   }
 
+  /** Reduced motion: each status is one still picture. */
+  private applyStill(status: Status): void {
+    this.stop();
+    this.passes = [];
+    this.finishAt = 0;
+    const words = this.words!;
+    if (status === 'reading' || status === 'done') {
+      const alpha = still(status === 'done' ? 1 : STILL_READING);
+      if (words.length) {
+        const { items } = timeline(words, this.aspect(), 1);
+        this.passes.push({ items, total: 0, t0: -Infinity, alpha });
+      } else if (status === 'reading') {
+        this.passes.push({ items: [], total: 0, t0: -Infinity, alpha, sweep: still(-1) });
+      }
+    }
+    this.paint();
+    if (status === 'done') this.report();
+  }
+
+  private report(): void {
+    if (this.reported) return;
+    this.reported = true;
+    const done = this.onFinished;
+    if (done) queueMicrotask(done);
+  }
+
   private startPass(now: number): void {
     const k = Math.min(this.count, SLOWER.length - 1);
-    const { items, total } = timeline(this.words!, this.aspect(), this.opts.speed * SLOWER[k]!);
+    const speed = this.opts.speed * SLOWER[k]!;
     this.count++;
+    if (!this.words!.length) {
+      const total = SWEEP / Math.max(0.05, speed);
+      this.passes.push({ items: [], total, t0: now, alpha: still(FAINTER[k]!), sweep: { from: 0, to: 1, t0: now, dur: total } });
+      return;
+    }
+    const { items, total } = timeline(this.words!, this.aspect(), speed);
     this.passes.push({ items, total, t0: now, alpha: still(FAINTER[k]!) });
   }
 
   /** Lights every remaining word within FINISH ms, then reports done. */
   private finish(now: number): void {
+    this.finishAt = now + FINISH;
     let pass = this.passes[this.passes.length - 1];
+    if (!this.words!.length) {
+      // No words: the sweep runs to the bottom and fades. Nothing stays lit.
+      if (pass?.sweep && pass.alpha.to !== 0) {
+        pass.sweep = { from: value(pass.sweep, now), to: 1, t0: now, dur: FINISH };
+        pass.alpha = { from: value(pass.alpha, now), to: 0, t0: now, dur: FINISH };
+      }
+      return;
+    }
     if (!pass || value(pass.alpha, now) === 0 || pass.alpha.to === 0) {
       const { items } = timeline(this.words!, this.aspect(), 1);
       pass = { items, total: 0, t0: now, alpha: still(1) };
@@ -176,7 +230,6 @@ export class Reader {
     });
     pass.total = t + FINISH;
     pass.alpha = { from: value(pass.alpha, now), to: 1, t0: now, dur: FINISH };
-    this.finishAt = now + FINISH;
   }
 
   private aspect(): number {
@@ -214,8 +267,7 @@ export class Reader {
     if (this.status === 'done') {
       if (this.finishAt && now >= this.finishAt) {
         this.finishAt = 0;
-        const done = this.onFinished;
-        if (done) queueMicrotask(done);
+        this.report();
       }
       return this.finishAt > 0 || this.passes.some((p) => p.alpha.to === 0);
     }
@@ -240,7 +292,8 @@ export class Reader {
     for (const pass of this.passes) {
       const alpha = value(pass.alpha, now);
       if (alpha <= 0.001) continue;
-      drawMarker(frame, pass.items, now - pass.t0, alpha);
+      if (pass.sweep) drawSweep(frame, value(pass.sweep, now), alpha, pass.sweep.from < 0);
+      else drawMarker(frame, pass.items, now - pass.t0, alpha);
     }
   }
 }
