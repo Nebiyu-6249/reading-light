@@ -1,7 +1,7 @@
 // A small app around the component, driven by the browser tests through window.fixture.
 import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ReadingLight, type Field, type Status, type Word } from '../../src/index';
+import { ReadingLight, type Field, type Look, type Status, type Word } from '../../src/index';
 
 const q = new URLSearchParams(location.search);
 
@@ -62,6 +62,7 @@ function App() {
           alt="Test page"
           status={status}
           speed={Number(q.get('speed') ?? 1)}
+          look={(q.get('look') as Look) ?? undefined}
           words={words}
           fields={fields}
           onComplete={() => window.fixture.completed++}

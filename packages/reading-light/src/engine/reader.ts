@@ -1,4 +1,5 @@
 import type { Box, Look, Status } from '../types';
+import { drawInk, drawInkMarks, drawSpotlight } from './looks';
 import { drawMarker, drawMarks } from './marker';
 import { drawSweep } from './sweep';
 import { timeline, type Placed, type Timed } from './rhythm';
@@ -47,6 +48,15 @@ const SWEEP = 2600; // ms for one sweep down the page at speed 1
 const STILL_READING = 0.4; // how strongly words are lit while reading, when nothing may move
 
 export const DEFAULT_COLOR = '#ffd60a';
+/** Ink is a pen line, so it defaults to ink, not to a highlighter yellow. */
+export const INK_COLOR = '#24408e';
+
+const LOOKS = {
+  marker: { draw: drawMarker, marks: drawMarks, done: 1 },
+  ink: { draw: drawInk, marks: drawInkMarks, done: 1 },
+  // The spotlight's veil lifts when reading is done.
+  spotlight: { draw: drawSpotlight, marks: drawMarks, done: 0 },
+};
 
 const value = (f: Fade, now: number): number => {
   if (f.dur <= 0 || now >= f.t0 + f.dur) return f.to;
@@ -179,7 +189,7 @@ export class Reader {
     this.finishAt = 0;
     const words = this.words!;
     if (status === 'reading' || status === 'done') {
-      const alpha = still(status === 'done' ? 1 : STILL_READING);
+      const alpha = still(status === 'done' ? LOOKS[this.opts.look].done : STILL_READING);
       if (words.length) {
         const { items } = timeline(words, this.aspect(), 1);
         this.passes.push({ items, total: 0, t0: -Infinity, alpha });
@@ -226,7 +236,7 @@ export class Reader {
       }
       return;
     }
-    if (!pass || value(pass.alpha, now) === 0 || pass.alpha.to === 0) {
+    if (!pass || pass.alpha.to === 0) {
       const { items } = timeline(this.words!, this.aspect(), 1);
       pass = { items, total: 0, t0: now, alpha: still(1) };
       for (const q of items) q.start = q.dur = q.gap = Infinity;
@@ -246,7 +256,7 @@ export class Reader {
       q.start = t + (i / Math.max(1, left.length)) * span - lit * q.dur;
     });
     pass.total = t + FINISH;
-    pass.alpha = { from: value(pass.alpha, now), to: 1, t0: now, dur: FINISH };
+    pass.alpha = { from: value(pass.alpha, now), to: LOOKS[this.opts.look].done, t0: now, dur: FINISH };
   }
 
   private aspect(): number {
@@ -307,13 +317,14 @@ export class Reader {
     if (!this.width) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const frame: Frame = { ctx, width: this.width, height: this.height, color: this.opts.color, now };
+    const look = LOOKS[this.opts.look] ?? LOOKS.marker;
     for (const pass of this.passes) {
       const alpha = value(pass.alpha, now);
       if (alpha <= 0.001) continue;
       if (pass.sweep) drawSweep(frame, value(pass.sweep, now), alpha, pass.sweep.from < 0);
-      else drawMarker(frame, pass.items, now - pass.t0, alpha);
+      else look.draw(frame, pass.items, now - pass.t0, alpha);
     }
     if (this.status === 'done' && this.litAt && this.marks.length)
-      drawMarks(frame, this.marks, now - this.litAt, MARK, STAGGER);
+      look.marks(frame, this.marks, now - this.litAt, MARK, STAGGER);
   }
 }
