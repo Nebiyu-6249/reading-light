@@ -1,7 +1,7 @@
 // A small app around the component, driven by the browser tests through window.fixture.
-import { StrictMode, useState } from 'react';
+import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ReadingLight, type Status } from '../../src/index';
+import { ReadingLight, type Field, type Status, type Word } from '../../src/index';
 
 const q = new URLSearchParams(location.search);
 
@@ -36,6 +36,23 @@ function App() {
   const [src, setSrc] = useState<string | Blob>(pick(q.get('src') ?? '/page.jpg'));
   const [width, setWidth] = useState(Number(q.get('width') ?? 600));
   const [shown, setShown] = useState(true);
+  const title = useRef<HTMLInputElement>(null);
+  const total = useRef<HTMLInputElement>(null);
+  const mode = q.get('fields');
+  // A few words with text, laid out like one line of a receipt.
+  const words: Word[] | undefined =
+    mode === 'text'
+      ? ['Total', 'due', '$513.11', 'today'].map((text, i) => ({ x: 0.1 + i * 0.2, y: 0.3, w: 0.15, h: 0.04, text }))
+      : undefined;
+  const fields: Field[] | undefined =
+    mode === 'box'
+      ? [
+          { id: 'title', value: 'The lamp at the end of the desk', box: { x: 0.085, y: 0.085, w: 0.83, h: 0.05 }, target: title },
+          { id: 'total', value: '14', target: total },
+        ]
+      : mode === 'text'
+        ? [{ id: 'total', value: '513.11', target: total }]
+        : undefined;
   Object.assign(window.fixture, { setStatus, setSrc: (s: string) => setSrc(pick(s)), setWidth, setShown });
   return (
     <div id="box" style={{ width }}>
@@ -45,9 +62,15 @@ function App() {
           alt="Test page"
           status={status}
           speed={Number(q.get('speed') ?? 1)}
+          words={words}
+          fields={fields}
           onComplete={() => window.fixture.completed++}
         />
       )}
+      <form style={{ marginTop: 24, display: 'grid', gap: 12 }}>
+        <input ref={title} aria-label="Title" style={{ font: '16px sans-serif', padding: '6px 8px', width: 400 }} />
+        <input ref={total} aria-label="Total" style={{ font: '16px sans-serif', padding: '6px 8px', width: 160 }} />
+      </form>
     </div>
   );
 }

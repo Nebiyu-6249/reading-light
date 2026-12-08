@@ -1,5 +1,5 @@
-import type { Look, Status } from '../types';
-import { drawMarker } from './marker';
+import type { Box, Look, Status } from '../types';
+import { drawMarker, drawMarks } from './marker';
 import { drawSweep } from './sweep';
 import { timeline, type Placed, type Timed } from './rhythm';
 
@@ -40,6 +40,9 @@ const PASS_HOLD = 500; // ms the finished page stays lit before the next pass
 const PASS_FADE = 700;
 const FINISH = 400; // every remaining word is lit within this
 const ERROR_FADE = 350;
+/** Each found field is marked over MARK ms, one every STAGGER ms, once the page is lit. */
+export const MARK = 260;
+export const STAGGER = 110;
 const SWEEP = 2600; // ms for one sweep down the page at speed 1
 const STILL_READING = 0.4; // how strongly words are lit while reading, when nothing may move
 
@@ -70,9 +73,11 @@ export class Reader {
   private raf = 0;
   private finishAt = 0;
   private reported = false; // onFinished has been called for the current done
+  private marks: Box[][] = []; // where each found field is on the page
+  private litAt = 0; // when the page was fully lit after done; 0 when not done
   private opts: ReaderOptions = { look: 'marker', color: DEFAULT_COLOR, speed: 1, still: false };
 
-  /** Called once when the done flow has finished. */
+  /** Called once when the page is fully lit after done. Marks then start drawing. */
   onFinished: (() => void) | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -107,6 +112,12 @@ export class Reader {
     this.clear();
   }
 
+  /** Boxes of the fields found on the page, one list per field. Drawn after done. */
+  setMarks(marks: Box[][]): void {
+    this.marks = marks;
+    this.paint();
+  }
+
   setWords(words: Placed[]): void {
     this.words = words;
     this.passes = [];
@@ -131,7 +142,10 @@ export class Reader {
     const prev = this.status;
     this.status = status;
     const now = performance.now();
-    if (status !== 'done') this.reported = false;
+    if (status !== 'done') {
+      this.reported = false;
+      this.litAt = 0;
+    }
     if (status === 'idle') {
       this.passes = [];
       this.count = 0;
@@ -173,8 +187,11 @@ export class Reader {
         this.passes.push({ items: [], total: 0, t0: -Infinity, alpha, sweep: still(-1) });
       }
     }
+    if (status === 'done') {
+      this.litAt = -Infinity; // marks appear whole
+      this.report();
+    }
     this.paint();
-    if (status === 'done') this.report();
   }
 
   private report(): void {
@@ -199,7 +216,7 @@ export class Reader {
 
   /** Lights every remaining word within FINISH ms, then reports done. */
   private finish(now: number): void {
-    this.finishAt = now + FINISH;
+    this.finishAt = this.litAt = now + FINISH;
     let pass = this.passes[this.passes.length - 1];
     if (!this.words!.length) {
       // No words: the sweep runs to the bottom and fades. Nothing stays lit.
@@ -269,7 +286,8 @@ export class Reader {
         this.finishAt = 0;
         this.report();
       }
-      return this.finishAt > 0 || this.passes.some((p) => p.alpha.to === 0);
+      const marking = this.marks.length > 0 && now < this.litAt + MARK + (this.marks.length - 1) * STAGGER;
+      return this.finishAt > 0 || marking || this.passes.some((p) => p.alpha.to === 0);
     }
     return this.passes.length > 0;
   }
@@ -286,7 +304,7 @@ export class Reader {
     const ctx = this.ctx;
     if (!ctx) return;
     this.clear();
-    if (!this.passes.length || !this.width) return;
+    if (!this.width) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const frame: Frame = { ctx, width: this.width, height: this.height, color: this.opts.color, now };
     for (const pass of this.passes) {
@@ -295,5 +313,7 @@ export class Reader {
       if (pass.sweep) drawSweep(frame, value(pass.sweep, now), alpha, pass.sweep.from < 0);
       else drawMarker(frame, pass.items, now - pass.t0, alpha);
     }
+    if (this.status === 'done' && this.litAt && this.marks.length)
+      drawMarks(frame, this.marks, now - this.litAt, MARK, STAGGER);
   }
 }
