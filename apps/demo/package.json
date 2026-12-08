@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "npx serve out",
     "typecheck": "tsc --noEmit",
-    "samples": "node scripts/render-samples.mjs"
+    "samples": "node scripts/render-samples.mjs",
+    "test": "playwright test",
+    "og": "node scripts/render-og.mjs"
   },
   "dependencies": {
     "next": "^16.5.1",
@@ -17,6 +19,7 @@
     "reading-light": "*"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",

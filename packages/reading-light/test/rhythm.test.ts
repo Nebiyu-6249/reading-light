@@ -58,6 +58,17 @@ describe('timeline', () => {
     expect(gutter.items[0]!.bridge).toBe(0);
   });
 
+  it('bridges a row the detector split into two lines, and words that touch', () => {
+    // A heading across a column gutter: same row, two line indexes, a normal word space.
+    const split = timeline([word(0.1, 0.1, 0.38, 0, 0), word(0.5, 0.1, 0.3, 1, 0)], 0.75, 1);
+    expect(split.items[0]!.bridge).toBeCloseTo(0.02, 6);
+    const touching = timeline([word(0.1, 0.1, 0.1, 0, 0), word(0.2, 0.1, 0.1, 0, 0)], 0.75, 1);
+    expect(touching.items[0]!.bridge).toBeGreaterThan(0);
+    // The next line down is never bridged, even when it starts right after.
+    const below = timeline([word(0.1, 0.1, 0.38, 0, 0), word(0.5, 0.14, 0.3, 1, 0)], 0.75, 1);
+    expect(below.items[0]!.bridge).toBe(0);
+  });
+
   it('handles an empty page', () => {
     expect(timeline([], 1, 1)).toEqual({ items: [], total: 0 });
   });

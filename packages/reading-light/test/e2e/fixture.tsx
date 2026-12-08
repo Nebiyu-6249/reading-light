@@ -66,6 +66,9 @@ function App() {
           words={words}
           fields={fields}
           onComplete={() => window.fixture.completed++}
+          crossOrigin={(q.get('cross') as 'anonymous' | null) ?? undefined}
+          className="reading"
+          style={{ outline: '1px solid rgb(1, 2, 3)', position: q.get('position') === 'absolute' ? 'absolute' : undefined }}
         />
       )}
       <form style={{ marginTop: 24, display: 'grid', gap: 12 }}>

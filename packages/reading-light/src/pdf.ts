@@ -16,6 +16,9 @@ export type PdfOptions = {
   maxSide?: number;
 };
 
+/** Whether a string starts with something other than a space, so it can continue a word. */
+const m0 = (s: string) => /^\S/.test(s);
+
 /**
  * Renders one page of a PDF to an image and lists its words with their text.
  * Pages count from 1. Runs in the browser; the file never leaves it.
@@ -23,9 +26,6 @@ export type PdfOptions = {
  * pdfjs-dist does the work. Set `GlobalWorkerOptions.workerSrc` to parse in a worker;
  * without it, the page is parsed on the main thread.
  */
-/** Whether a string starts with a letter or digit, so it can continue a word. */
-const m0 = (s: string) => /^\S/.test(s);
-
 export async function pdfToPage(
   file: Blob | ArrayBuffer | Uint8Array | string,
   page = 1,

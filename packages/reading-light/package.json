@@ -1,6 +1,6 @@
 {
   "name": "reading-light",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Show an AI reading a document: the words light up in reading order instead of a spinner.",
   "license": "MIT",
   "author": "Nebiyu Gemedu",
@@ -18,7 +18,15 @@
     "loading",
     "highlight",
     "reading",
-    "ai"
+    "ai",
+    "pdf",
+    "document-ai",
+    "loader",
+    "animation",
+    "highlighter",
+    "nextjs",
+    "extraction",
+    "form"
   ],
   "type": "module",
   "sideEffects": false,
@@ -51,7 +59,8 @@
     "test:e2e": "playwright test",
     "size": "node scripts/size.mjs",
     "lint": "publint && attw --pack . --profile esm-only",
-    "prepack": "node scripts/readme.mjs"
+    "prepack": "node scripts/readme.mjs",
+    "pretypecheck": "node test/readme-extract.mjs"
   },
   "peerDependencies": {
     "pdfjs-dist": "^6.0.0",

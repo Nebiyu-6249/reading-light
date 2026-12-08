@@ -120,7 +120,7 @@ export function Workbench() {
     status === 'reading' ? 'Waiting for the model. Reading the page.' : status === 'done' ? 'The model answered.' : status === 'error' ? 'The model failed. The page stays readable.' : '';
 
   return (
-    <div className="grid gap-16 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-20">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-16 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-20">
       <div className="lg:sticky lg:top-10 lg:self-start">
         <figure className="m-0">
           <div className="mx-auto max-w-[34rem] border border-rule bg-white">
@@ -158,10 +158,10 @@ export function Workbench() {
         </figure>
 
         {page.sample ? (
-          <form className="mx-auto mt-8 grid max-w-[34rem] gap-3" onSubmit={(e) => e.preventDefault()} aria-label="What the model found">
+          <form className="mx-auto mt-8 grid max-w-[34rem] grid-cols-[minmax(0,1fr)] gap-3" onSubmit={(e) => e.preventDefault()} aria-label="What the model found">
             <p className="text-sm text-muted">What the model found</p>
             {page.sample.fields.map((f) => (
-              <label key={f.id} className="grid grid-cols-[6rem_1fr] items-center gap-4">
+              <label key={f.id} className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-4">
                 <span className="text-sm">{f.label}</span>
                 <input
                   ref={targets[f.id]}
@@ -179,7 +179,7 @@ export function Workbench() {
         )}
       </div>
 
-      <div className="grid content-start gap-16">
+      <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-16">
         <Step n={1} title="Choose a page">
           <fieldset>
             <legend className="sr-only">Sample pages</legend>

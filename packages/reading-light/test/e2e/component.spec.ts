@@ -108,6 +108,27 @@ test('falls back to a sweep, without console errors, when the image is on anothe
   expect(logs).toEqual([]);
 });
 
+test('reads words on another origin when crossOrigin is set and the server allows CORS', async ({ page }) => {
+  const logs = await open(page, '?src=http://127.0.0.1:4402/cors/page.jpg&cross=anonymous');
+  await page.waitForTimeout(1500);
+  const a = await lit(page);
+  // Words, not a sweep: something is lit, and no row is lit edge to edge.
+  expect(a.share).toBeGreaterThan(0.005);
+  expect(a.fullRows).toBe(0);
+  expect(logs).toEqual([]);
+});
+
+test('puts className and style on the wrapper', async ({ page }) => {
+  const logs = await open(page);
+  const wrap = page.locator('div.reading');
+  await expect(wrap).toHaveCount(1);
+  const css = await wrap.evaluate((el) => ({ outline: el.style.outline, position: getComputedStyle(el).position }));
+  expect(css.outline).toBe('rgb(1, 2, 3) solid 1px');
+  // Its own position stays unless the app overrides it.
+  expect(css.position).toBe('relative');
+  expect(logs).toEqual([]);
+});
+
 test('sweeps a blank page, then clears on done', async ({ page }) => {
   const logs = await open(page, '?src=blank');
   await page.waitForTimeout(800);
