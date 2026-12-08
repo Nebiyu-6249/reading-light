@@ -9,5 +9,11 @@ export default defineConfig({
   minify: true,
   sourcemap: false,
   clean: true,
-  external: ['react', 'react/jsx-runtime', /^pdfjs-dist/],
+  deps: { neverBundle: ['react', 'react/jsx-runtime', /^pdfjs-dist/] },
+  // 'use client' is kept at the top of index.js; the bundler only warns that it might not be.
+  inputOptions: {
+    onLog(level, log, handler) {
+      if (log.code !== 'MODULE_LEVEL_DIRECTIVE') handler(level, log);
+    },
+  },
 });

@@ -48,7 +48,10 @@
     "dev": "tsdown --watch",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "size": "node scripts/size.mjs",
+    "lint": "publint && attw --pack . --profile esm-only",
+    "prepack": "node scripts/readme.mjs"
   },
   "peerDependencies": {
     "pdfjs-dist": "^6.0.0",
@@ -58,6 +61,7 @@
     "node": ">=18"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/dancing-script": "^5.3.1",
     "@fontsource/noto-serif-ethiopic": "^5.3.1",
@@ -66,6 +70,7 @@
     "@types/react-dom": "^19.3.0",
     "pdfjs-dist": "^6.5.438",
     "playwright": "^1.63.0",
+    "publint": "^0.3.25",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "rolldown": "^1.4.0",
