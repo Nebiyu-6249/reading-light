@@ -2,6 +2,8 @@
 
 <img src=".github/assets/demo.gif" width="920" alt="A two-column article with a yellow marker passing over its words in reading order. When the model answers, the section name and the title are marked on the page and move into a form beside it.">
 
+[Live demo](https://reading-light-ochre.vercel.app)
+
 A React component for the wait after someone uploads a document. Instead of a spinner, the words on the page light up in reading order. When your model answers, the values it found move from the page into your form.
 
 It runs in the browser. It finds words itself, without OCR or a model, so it doesn't know what they say. It only knows where they are. The main entry is about 7 KB gzipped, with no runtime dependencies.

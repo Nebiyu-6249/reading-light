@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+const SITE = 'https://reading-light-ochre.vercel.app';
+
 for (const width of [360, 390]) {
   test(`fits a ${width} px wide phone without scrolling sideways`, async ({ page }) => {
     const logs: string[] = [];
@@ -22,23 +24,27 @@ for (const width of [360, 390]) {
   });
 }
 
-test('has a link preview image, a large Twitter card and a favicon', async ({ page, request }) => {
+test('has a link preview image, a large Twitter card and a favicon', async ({ page }) => {
   await page.goto('/');
   const meta = (sel: string) => page.locator(sel).getAttribute('content');
   expect(await meta('meta[name="twitter:card"]')).toBe('summary_large_image');
   expect(await meta('meta[property="og:image:width"]')).toBe('1200');
   expect(await meta('meta[property="og:image:height"]')).toBe('630');
   for (const sel of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
-    const path = new URL((await meta(sel))!).pathname;
-    const res = await request.get(path);
-    expect(res.status()).toBe(200);
-    const png = await res.body();
-    // PNG header: width and height at bytes 16 and 20.
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    // The tag must point at the production site, and the image must be there.
+    const url = new URL((await meta(sel))!);
+    expect(url.origin).toBe(SITE);
+    const size = await page.evaluate(async (path) => {
+      const res = await fetch(path);
+      const png = new DataView(await res.arrayBuffer());
+      // PNG header: width and height at bytes 16 and 20.
+      return [res.status, png.getUint32(16), png.getUint32(20)];
+    }, url.pathname + url.search);
+    expect(size).toEqual([200, 1200, 630]);
   }
   for (const rel of ['icon', 'apple-touch-icon']) {
     for (const href of await page.locator(`link[rel="${rel}"]`).evaluateAll((els) => els.map((e) => e.getAttribute('href')!))) {
-      expect((await request.get(href)).status()).toBe(200);
+      expect(await page.evaluate(async (h) => (await fetch(h)).status, href)).toBe(200);
     }
   }
 });
