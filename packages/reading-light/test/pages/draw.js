@@ -17,7 +17,8 @@
   // ---------- Text with known boxes ----------
 
   function writer(ctx) {
-    const words = [];
+    const words = [],
+      texts = [];
     const put = (text, x, y, { rot = 0, align = 'left' } = {}) => {
       const m = ctx.measureText(text);
       if (align === 'right') x -= m.width;
@@ -35,6 +36,7 @@
         s = Math.sin(rot);
       const corner = (px, py) => [x + px * c - py * s, y + px * s + py * c];
       words.push([...corner(l, t), ...corner(r, t), ...corner(r, b), ...corner(l, b)]);
+      texts.push(text);
       return m.width;
     };
     /** Writes text left to right, wrapping at maxW. Returns the y of the next line. */
@@ -53,7 +55,7 @@
       }
       return y + lineH;
     };
-    return { words, put, flow };
+    return { words, texts, put, flow };
   }
 
   function paper(ctx, W, H, color, rand, grain = 5) {
@@ -507,7 +509,7 @@
 
   window.pageNames = Object.keys(pages);
 
-  window.drawPage = (name, { desk = false, seed = 7 } = {}) => {
+  function render(name, desk, seed) {
     const rand = rng(seed);
     const [W, H] = sizes[name];
     const canvas = document.createElement('canvas');
@@ -519,6 +521,29 @@
     pages[name](ctx, W, H, rand, t);
     let page = { canvas, width: W, height: H, words: t.words };
     if (desk) page = onDesk(page, rand);
+    page.texts = t.texts;
+    return page;
+  }
+
+  /** A full-size JPEG of a page and every word with its text, for the demo's samples. */
+  window.renderPage = (name, { desk = false, seed = 7, maxSide = 1400, quality = 0.8 } = {}) => {
+    const page = render(name, desk, seed);
+    const scale = Math.min(1, maxSide / Math.max(page.width, page.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(page.width * scale);
+    c.height = Math.round(page.height * scale);
+    c.getContext('2d').drawImage(page.canvas, 0, 0, c.width, c.height);
+    return {
+      jpeg: c.toDataURL('image/jpeg', quality).split(',')[1],
+      width: c.width,
+      height: c.height,
+      // Corners relative to the page, 0 to 1.
+      words: page.words.map((q, i) => ({ text: page.texts[i], quad: q.map((v, k) => (k % 2 ? v / page.height : v / page.width)) })),
+    };
+  };
+
+  window.drawPage = (name, { desk = false, seed = 7 } = {}) => {
+    const page = render(name, desk, seed);
     // Scale down like the component does before detection.
     const scale = Math.min(1, MAX_SIDE / Math.max(page.width, page.height));
     const w = Math.round(page.width * scale),
