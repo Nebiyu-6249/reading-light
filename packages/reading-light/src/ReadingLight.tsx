@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { DEFAULT_COLOR, Reader } from './engine/reader';
-import { level, place } from './engine/rhythm';
+import { DEFAULT_COLOR, MARK, Reader, STAGGER } from './engine/reader';
+import { level, place, type Placed } from './engine/rhythm';
+import { fly, locate, onScreen, type Flight } from './fields';
 import { findWords } from './load';
-import type { ReadingLightProps, Word } from './types';
+import type { Box, Field, ReadingLightProps, Word } from './types';
 
 // useLayoutEffect warns during server rendering. Both run only in the browser.
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -48,6 +49,14 @@ const canvasStyle: CSSProperties = {
   mixBlendMode: 'multiply',
 };
 
+/** A stable key for fields, so a new array with the same fields changes nothing. */
+function fieldsKey(fields: Field[] | undefined): string {
+  if (!fields) return '';
+  let s = '';
+  for (const f of fields) s += `|${f.id}:${f.value}:${f.box ? Object.values(f.box).join(',') : ''}`;
+  return s;
+}
+
 /** A stable key for a words array, so passing a new array with the same words does not restart. */
 function wordsKey(words: Word[] | undefined): string {
   if (!words) return '';
@@ -64,6 +73,7 @@ export function ReadingLight({
   color = DEFAULT_COLOR,
   speed = 1,
   words,
+  fields,
   labels = LABELS,
   onComplete,
 }: ReadingLightProps) {
@@ -73,6 +83,66 @@ export function ReadingLight({
   const readerRef = useRef<Reader | null>(null);
   const completeRef = useRef(onComplete);
   completeRef.current = onComplete;
+  const fieldsRef = useRef(fields);
+  fieldsRef.current = fields;
+  const colorRef = useRef(color);
+  colorRef.current = color;
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
+  const placedRef = useRef<Placed[] | null>(null);
+  const locatedRef = useRef<(Box[] | null)[]>([]);
+  // The done flow after the page is lit: values in flight, or a wait for the marks.
+  const flowRef = useRef<{ cancel: () => void } | null>(null);
+  const stopFlow = () => {
+    flowRef.current?.cancel();
+    flowRef.current = null;
+  };
+
+  /** Finds each field on the page and hands the marks to the reader. */
+  const placeFields = () => {
+    const placed = placedRef.current,
+      list = fieldsRef.current ?? [];
+    locatedRef.current = placed ? list.map((f) => locate(f, placed)) : [];
+    readerRef.current?.setMarks(locatedRef.current.map((b) => b ?? []));
+  };
+
+  /** The page is lit: move each value to its target, then report complete. */
+  const afterLit = () => {
+    stopFlow();
+    const list = fieldsRef.current ?? [];
+    const complete = () => completeRef.current?.();
+    if (!list.length) return complete();
+    const page = imgRef.current!.getBoundingClientRect();
+    const flights: Flight[] = [];
+    list.forEach((f, index) => {
+      const target = f.target?.current;
+      const boxes = locatedRef.current[index];
+      if (target) flights.push({ value: f.value, from: boxes ? onScreen(boxes, page) : null, target, index });
+    });
+    if (!flights.length) {
+      // Nothing to move: report once the marks are drawn.
+      const wait = reducedRef.current ? 0 : MARK + (list.length - 1) * STAGGER;
+      const t = setTimeout(complete, wait);
+      flowRef.current = { cancel: () => clearTimeout(t) };
+      return;
+    }
+    const flying = fly(flights, reducedRef.current, colorRef.current);
+    let frame = 0;
+    flowRef.current = {
+      cancel: () => {
+        cancelAnimationFrame(frame);
+        flying.clear();
+      },
+    };
+    flying.done.then(
+      () => {
+        complete();
+        // The app fills in its values now; the copies go a frame later, so nothing flickers.
+        frame = requestAnimationFrame(() => (frame = requestAnimationFrame(flying.clear)));
+      },
+      () => {}, // cancelled
+    );
+  };
 
   const [url, setUrl] = useState<string | null>(typeof src === 'string' ? src : null);
   useIsoLayoutEffect(() => {
@@ -91,7 +161,7 @@ export function ReadingLight({
       img = imgRef.current!;
     const reader = new Reader(canvas);
     readerRef.current = reader;
-    reader.onFinished = () => completeRef.current?.();
+    reader.onFinished = afterLit;
     const measure = () => {
       const r = img.getBoundingClientRect();
       reader.resize(r.width, r.height, window.devicePixelRatio || 1);
@@ -101,6 +171,7 @@ export function ReadingLight({
     ro.observe(img);
     return () => {
       ro.disconnect();
+      stopFlow();
       reader.destroy();
       readerRef.current = null;
     };
@@ -112,8 +183,12 @@ export function ReadingLight({
 
   // Status first, so a new page starts in the right state.
   useIsoLayoutEffect(() => {
+    if (status !== 'done') stopFlow();
     readerRef.current?.setStatus(status);
   }, [status]);
+
+  const fkey = fieldsKey(fields);
+  useEffect(placeFields, [fkey]);
 
   const key = wordsKey(words);
   const wordsRef = useRef(words);
@@ -121,15 +196,19 @@ export function ReadingLight({
   useEffect(() => {
     const reader = readerRef.current;
     if (!reader || !url) return;
+    stopFlow();
     reader.reset();
+    placedRef.current = null;
+    const use = (words: Word[]) => {
+      placedRef.current = level(place(words));
+      placeFields();
+      reader.setWords(placedRef.current);
+    };
     const given = wordsRef.current;
-    if (given) {
-      reader.setWords(level(place(given)));
-      return;
-    }
+    if (given) return use(given);
     const signal = { cancelled: false };
     findWords(url, signal).then((found) => {
-      if (!signal.cancelled) reader.setWords(level(place(found)));
+      if (!signal.cancelled) use(found);
     });
     return () => {
       signal.cancelled = true;

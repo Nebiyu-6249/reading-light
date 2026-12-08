@@ -184,3 +184,111 @@ test('fades out on error and leaves the page readable', async ({ page }) => {
   expect(await completed(page)).toBe(0);
   expect(logs).toEqual([]);
 });
+
+/** The copies of values in flight: where they are and how visible. */
+const flyers = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('body > span[aria-hidden="true"]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { text: el.textContent, x: r.left, y: r.top, opacity: Number(getComputedStyle(el).opacity) };
+    }),
+  );
+
+test('marks each field, moves its value to its target in 700 ms, then completes', async ({ page }) => {
+  const logs = await open(page, '?fields=box&speed=4');
+  await page.waitForTimeout(1500);
+  await fixture(page, "setStatus('done')");
+  const t0 = Date.now();
+  // While the page lights up, nothing has left it yet.
+  await page.waitForTimeout(300);
+  expect(await completed(page)).toBe(0);
+  // Mid flight: the title is between the page and its input.
+  await page.waitForTimeout(700);
+  const target = await page.getByLabel('Title').boundingBox();
+  const mid = (await flyers(page)).find((f) => f.text?.startsWith('The lamp'))!;
+  expect(mid.opacity).toBeGreaterThan(0.5);
+  expect(mid.y).toBeLessThan(target!.y - 20);
+  await expect.poll(() => completed(page), { timeout: 3000 }).toBe(1);
+  const elapsed = Date.now() - t0;
+  // 400 to light the page, 260 to mark, 700 to move, 110 between fields.
+  expect(elapsed).toBeGreaterThan(1300);
+  expect(elapsed).toBeLessThan(2200);
+  // The copies leave right after, so the app's own values take over.
+  await expect.poll(async () => (await flyers(page)).length).toBe(0);
+  expect(logs).toEqual([]);
+});
+
+test('lands each value where its target text starts', async ({ page }) => {
+  await open(page, '?fields=box&speed=4');
+  await page.waitForTimeout(800);
+  // Record where each copy is the moment its animation ends.
+  await page.evaluate(() => {
+    (window as any).landed = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (k, o) {
+      const a = animate.call(this, k, o);
+      a.finished.then(() => {
+        const r = this.getBoundingClientRect();
+        (window as any).landed.push({ text: this.textContent, x: r.left, y: r.top });
+      });
+      return a;
+    };
+  });
+  await fixture(page, "setStatus('done')");
+  await expect.poll(() => completed(page), { timeout: 3000 }).toBe(1);
+  const [title, total] = await Promise.all([page.getByLabel('Title').boundingBox(), page.getByLabel('Total').boundingBox()]);
+  const landed: { text: string; x: number; y: number }[] = await page.evaluate(() => (window as any).landed);
+  const t = landed.find((f) => f.text?.startsWith('The lamp'))!;
+  const n = landed.find((f) => f.text === '14')!;
+  expect(Math.abs(t.x - (title!.x + 9))).toBeLessThan(2); // 8px padding + 1px border
+  expect(t.y).toBeGreaterThan(title!.y);
+  expect(t.y).toBeLessThan(title!.y + title!.height);
+  expect(Math.abs(n.x - (total!.x + 9))).toBeLessThan(2);
+});
+
+test('finds a field by its text and marks it twice as deep', async ({ page }) => {
+  const logs = await open(page, '?src=blank&fields=text&speed=4');
+  await page.waitForTimeout(1500);
+  await fixture(page, "setStatus('done')");
+  await expect.poll(() => completed(page), { timeout: 3000 }).toBe(1);
+  // Canvas alpha at the marked word ($513.11) against a word that is only lit (Total).
+  const alpha = await page.evaluate(() => {
+    const src = document.querySelector('canvas')!;
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(src, 0, 0);
+    const at = (x: number, y: number) => ctx.getImageData(Math.round(x * c.width), Math.round(y * c.height), 1, 1).data[3]!;
+    return { marked: at(0.575, 0.32), lit: at(0.175, 0.32) };
+  });
+  expect(alpha.lit).toBeGreaterThan(150);
+  expect(alpha.marked).toBeGreaterThan(alpha.lit + 15);
+  expect(logs).toEqual([]);
+});
+
+test('going back to reading cancels the values in flight', async ({ page }) => {
+  await open(page, '?fields=box&speed=4');
+  await page.waitForTimeout(1200);
+  await fixture(page, "setStatus('done')");
+  await page.waitForTimeout(800);
+  expect((await flyers(page)).length).toBe(2);
+  await fixture(page, "setStatus('reading')");
+  await page.waitForTimeout(100);
+  expect(await flyers(page)).toEqual([]);
+  await page.waitForTimeout(1500);
+  expect(await completed(page)).toBe(0);
+});
+
+test('with reduced motion, values fade in at their targets without moving', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const logs = await open(page, '?fields=box');
+  await page.waitForTimeout(800);
+  await fixture(page, "setStatus('done')");
+  await page.waitForTimeout(80);
+  const title = await page.getByLabel('Title').boundingBox();
+  const early = (await flyers(page)).find((f) => f.text?.startsWith('The lamp'))!;
+  expect(Math.abs(early.x - (title!.x + 9))).toBeLessThan(2);
+  await expect.poll(() => completed(page), { timeout: 1000 }).toBe(1);
+  expect(logs).toEqual([]);
+});
