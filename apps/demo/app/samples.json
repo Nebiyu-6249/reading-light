@@ -1,0 +1,164 @@
+[
+  {
+    "id": "receipt",
+    "name": "Receipt photo",
+    "note": "Thermal paper on a desk, at an angle, in uneven light.",
+    "alt": "A photo of a shop receipt lying at an angle on a wooden desk.",
+    "src": "/samples/receipt.jpg",
+    "width": 1050,
+    "height": 1400,
+    "fields": [
+      {
+        "id": "store",
+        "label": "Store",
+        "value": "Corner Market",
+        "box": {
+          "x": 0.3762,
+          "y": 0.12993,
+          "w": 0.21431,
+          "h": 0.02033,
+          "angle": -3.06
+        }
+      },
+      {
+        "id": "date",
+        "label": "Date",
+        "value": "12/03/2026",
+        "box": {
+          "x": 0.29395,
+          "y": 0.2299,
+          "w": 0.0946,
+          "h": 0.0128,
+          "angle": -3.06
+        }
+      },
+      {
+        "id": "total",
+        "label": "Total",
+        "value": "37.10",
+        "box": {
+          "x": 0.63628,
+          "y": 0.5152,
+          "w": 0.06404,
+          "h": 0.01582,
+          "angle": -3.06
+        }
+      }
+    ]
+  },
+  {
+    "id": "article",
+    "name": "Two-column article",
+    "note": "A printed magazine page: a headline, two columns, a footer.",
+    "alt": "A printed two-column article titled The lamp at the end of the desk.",
+    "src": "/samples/article.jpg",
+    "width": 1400,
+    "height": 1820,
+    "fields": [
+      {
+        "id": "title",
+        "label": "Title",
+        "value": "The lamp at the end of the desk",
+        "box": {
+          "x": 0.088,
+          "y": 0.08769,
+          "w": 0.82069,
+          "h": 0.04154
+        }
+      },
+      {
+        "id": "page",
+        "label": "Page",
+        "value": "14",
+        "box": {
+          "x": 0.89416,
+          "y": 0.93385,
+          "w": 0.01784,
+          "h": 0.01231
+        }
+      }
+    ]
+  },
+  {
+    "id": "handwriting",
+    "name": "Handwritten note",
+    "note": "A to-do list in pen on ruled paper.",
+    "alt": "A handwritten to-do list on ruled notebook paper.",
+    "src": "/samples/handwriting.jpg",
+    "width": 990,
+    "height": 1400,
+    "fields": [
+      {
+        "id": "day",
+        "label": "Day",
+        "value": "Monday",
+        "box": {
+          "x": 0.13465,
+          "y": 0.06155,
+          "w": 0.10034,
+          "h": 0.02742,
+          "angle": 0.66
+        }
+      },
+      {
+        "id": "meeting",
+        "label": "Meeting",
+        "value": "Thursday",
+        "box": {
+          "x": 0.50773,
+          "y": 0.1266,
+          "w": 0.10756,
+          "h": 0.02742,
+          "angle": 0.52
+        }
+      },
+      {
+        "id": "pay",
+        "label": "To pay",
+        "value": "Water bill",
+        "box": {
+          "x": 0.23063,
+          "y": 0.25508,
+          "w": 0.11085,
+          "h": 0.02189,
+          "angle": -1.05
+        }
+      }
+    ]
+  },
+  {
+    "id": "amharic",
+    "name": "Amharic page",
+    "note": "Printed Ge’ez script, five paragraphs.",
+    "alt": "A printed page of Amharic text with a title.",
+    "src": "/samples/amharic.jpg",
+    "width": 990,
+    "height": 1400,
+    "fields": [
+      {
+        "id": "title",
+        "label": "Title",
+        "value": "የቡና ሥነ ሥርዓት",
+        "box": {
+          "x": 0.09238,
+          "y": 0.08241,
+          "w": 0.25124,
+          "h": 0.03187,
+          "angle": 0
+        }
+      },
+      {
+        "id": "city",
+        "label": "City",
+        "value": "አዲስ አበባ",
+        "box": {
+          "x": 0.09399,
+          "y": 0.29393,
+          "w": 0.09709,
+          "h": 0.01705,
+          "angle": 0
+        }
+      }
+    ]
+  }
+]
