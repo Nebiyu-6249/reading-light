@@ -10,4 +10,4 @@ playwright-report
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
-test/e2e/.build
+packages/reading-light/test/e2e/.build
